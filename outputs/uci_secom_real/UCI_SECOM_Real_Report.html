@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>【真实公开数据集】UCI SECOM 半导体晶圆制造产线 · Sensor_477 质量分析报告 · 质量闭环分析报告</title>
+<style>
+  body { font-family:"Microsoft YaHei","Noto Sans SC",sans-serif; background:#f4f6f5; color:#1e293b; margin:0; padding:24px; }
+  .wrap { max-width:1100px; margin:0 auto; background:#fff; border-radius:14px; padding:28px 34px; box-shadow:0 4px 20px rgba(0,0,0,.06); }
+  h1 { color:#0d5c63; font-size:22px; margin:0 0 6px; }
+  .sub { color:#64748b; font-size:13.5px; margin-bottom:20px; border-bottom:2px solid #0d5c63; padding-bottom:12px; }
+  h2 { color:#0d5c63; font-size:16.5px; margin:24px 0 10px; border-left:4px solid #0d5c63; padding-left:10px; }
+  .box { background:#f8fafc; border-left:4px solid #0d5c63; padding:12px 16px; border-radius:0 8px 8px 0; font-size:13.5px; line-height:1.68; }
+  img { width:100%; border-radius:8px; border:1px solid #e2e8f0; margin:12px 0 14px; }
+  table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+  th, td { border:1px solid #e2e8f0; padding:8px 10px; text-align:left; }
+  th { background:#0d5c63; color:#fff; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:99px; font-size:11.5px; font-weight:700; }
+  .tag.ok { background:#d1fae5; color:#065f46; }
+  .tag.warn { background:#fef3c7; color:#92400e; }
+  .tag.bad { background:#fee2e2; color:#991b1b; }
+  .ok { color:#059669; } .bad { color:#dc2626; }
+  ul { margin:6px 0 0 18px; padding:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>【真实公开数据集】UCI SECOM 半导体晶圆制造产线 · Sensor_477 质量分析报告</h1>
+  <div class="sub">来源：UCI Machine Learning Repository (1,567 真实晶圆批次 × 590 传感器) ｜ Gate 0 清洗 → 非正态 Clements/Box-Cox 兜底 → I-MR 判异 → Pass/Fail 层别显著性 ｜ 由 <b>qmkit v2.0</b> 质量工程闭环引擎自动生成</div>
+
+  <h2>一、Gate 0 · 原始数据清洗与合规审计</h2>
+  <div class="box">
+    原始记录 <b>1567</b> 条 → 合规放行 <b>1557</b> 条（保留率 99.36%），隔离脏数据 <b>10</b> 条 · 状态：<span class="tag ok">PASS</span>
+    <ul><li><b>[WARN] 关键指标缺失</b>（6条）：关键特性列存在 6 条空值/缺失记录，已隔离。</li><li><b>[WARN] 极端录入错录</b>（4条）：检测到 4 条超出工程物理合理范围 [0.0000, 100.0000] 的极端错录（如小数点错位），已隔离；真实制程超差件已全部保留。</li><li><b>[INFO] 真实超差保留</b>（36条）：保留 36 条超出图纸规格 [1.5, 12.0] 的真实制程异常点，交由下游 SPC 判异与 8D 归因。</li></ul>
+  </div>
+
+  
+
+  <h2>三、Gate 2 · SPC 过程能力与 8 条 Nelson 判异监控（I_MR）</h2>
+  <div class="box">
+    <b>正态性门控（Phase I）：</b>未通过正态性检验（A-D p=0.0000 < 0.05，偏度=2.03），传统正态 Cpk 可能失真，已自动启用非正态 Clements 百分位法与 Box-Cox 变换兜底！<br><b>非正态双兜底：</b>Clements 非参数 Ppk = <b>0.509</b> | Box-Cox (λ=-0.2874): Ppk=0.58 (变换后正态=True)<br>
+    <b>Phase I 基准（前 80 组）：</b>受控状态 = <b>存在失控点!</b>，
+    Cp = <b>0.768</b>，Cpk = <b>0.688</b>，Ppk = <b>0.538</b>，预期短期不良率 = <b>24931.7 PPM</b>。<br>
+    <b>全周期监控：</b>共触发 Nelson 判异 <b>20</b> 点（其中 Phase II 监控区报警 <b>11</b> 点），全周期 Ppk = <b>0.542</b>，实测超规格 <b>9</b> 件。<br>
+    <b>工程诊断：</b>过程能力不足（Cpk=0.688 < 1.33，预期长期不良率约 76656 PPM），需排查变差源或启动改善。
+  </div>
+  <img src="01_secom_imr.png" alt="SPC 控制图">
+
+  
+        <h2>四、Gate 3 · QC 七大手法统计归因与警戒阈值反推（8D-D4/D5）</h2>
+        <div class="box">
+          <b>柏拉图 80% 关键少数：</b>Pass（头号缺陷 Pass 占 <b>93.38%</b>）。<br>
+          <b>层别法显著性检验：</b>按 'YieldStatus' 分层后，组间差异具有极高统计显著性（ANOVA p=3.6078e-03, Kruskal-Wallis p=5.3896e-05 < 0.05），重点异常源锁定为【Fail】（均值=6.79739, 超规格率=7.77%）。<br><b>散布图回归：</b>强相关（正相关，r=0.996, R²=0.992, p=0.00e+00）。<br><b>D5 物理警戒线反推：</b>当 Sensor_205 ≥ 17.80 时触发自动报警停机（对应安全保护线 Y=12.0000，距 USL=12.0 预留 3σ 缓冲）
+        </div>
+        <img src="02_secom_qc7.png" alt="QC7 归因看板">
+        
+  
+</div>
+</body>
+</html>

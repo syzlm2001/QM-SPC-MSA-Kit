@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "qmkit"
+version = "2.0.0"
+description = "Industrial Quality Engineering Toolkit: Data Gate, MSA (A&R + ANOVA + Kappa), SPC (Normality + Xbar-R/S/I-MR + 8 Nelson Rules), QC7, AIAG-VDA FMEA AP & PPAP Gate"
+requires-python = ">=3.9"
+dependencies = [
+    "numpy>=1.24",
+    "pandas>=2.0",
+    "scipy>=1.10",
+    "matplotlib>=3.7",
+    "openpyxl>=3.1",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-v"

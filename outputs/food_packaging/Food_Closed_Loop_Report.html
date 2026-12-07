@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>【食品包材副案例】低温乳品杯盖热封强度 · I-MR 与计数型 Kappa 闭环报告 · 质量闭环分析报告</title>
+<style>
+  body { font-family:"Microsoft YaHei","Noto Sans SC",sans-serif; background:#f4f6f5; color:#1e293b; margin:0; padding:24px; }
+  .wrap { max-width:1100px; margin:0 auto; background:#fff; border-radius:14px; padding:28px 34px; box-shadow:0 4px 20px rgba(0,0,0,.06); }
+  h1 { color:#0d5c63; font-size:22px; margin:0 0 6px; }
+  .sub { color:#64748b; font-size:13.5px; margin-bottom:20px; border-bottom:2px solid #0d5c63; padding-bottom:12px; }
+  h2 { color:#0d5c63; font-size:16.5px; margin:24px 0 10px; border-left:4px solid #0d5c63; padding-left:10px; }
+  .box { background:#f8fafc; border-left:4px solid #0d5c63; padding:12px 16px; border-radius:0 8px 8px 0; font-size:13.5px; line-height:1.68; }
+  img { width:100%; border-radius:8px; border:1px solid #e2e8f0; margin:12px 0 14px; }
+  table { width:100%; border-collapse:collapse; margin-top:10px; font-size:13px; }
+  th, td { border:1px solid #e2e8f0; padding:8px 10px; text-align:left; }
+  th { background:#0d5c63; color:#fff; }
+  .tag { display:inline-block; padding:2px 8px; border-radius:99px; font-size:11.5px; font-weight:700; }
+  .tag.ok { background:#d1fae5; color:#065f46; }
+  .tag.warn { background:#fef3c7; color:#92400e; }
+  .tag.bad { background:#fee2e2; color:#991b1b; }
+  .ok { color:#059669; } .bad { color:#dc2626; }
+  ul { margin:6px 0 0 18px; padding:0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>【食品包材副案例】低温乳品杯盖热封强度 · I-MR 与计数型 Kappa 闭环报告</h1>
+  <div class="sub">破坏性单值抽检（仅下限 LSL=18.0 N） ｜ 计数型目检 Kappa + I-MR 监控 + 温控警戒阈值反推 ｜ 由 <b>qmkit v2.0</b> 质量工程闭环引擎自动生成</div>
+
+  <h2>一、Gate 0 · 原始数据清洗与合规审计</h2>
+  <div class="box">
+    原始记录 <b>30</b> 条 → 合规放行 <b>30</b> 条（保留率 100.0%），隔离脏数据 <b>0</b> 条 · 状态：<span class="tag ok">PASS</span>
+    <ul><li><b>[INFO] 数据体检通过</b>（30条）：全部 30 条记录完整、格式合规、无极端错录，Gate 0 绿灯放行。</li></ul>
+  </div>
+
+  
+        <h2>二、Gate 1 · 计数型 MSA 属性一致性分析（Kappa）</h2>
+        <div class="box">
+          员间 Fleiss' Kappa = <b>0.9521</b>，对标标准答案综合 Kappa = <b>0.9761</b>，
+          <b>漏判率（Miss Rate）= 2.22%</b>，<b>误判率 = 0.48%</b> → <span class="tag ok">合格（绿灯·一致性良好）</span>
+        </div>
+        
+
+  <h2>三、Gate 2 · SPC 过程能力与 8 条 Nelson 判异监控（I_MR）</h2>
+  <div class="box">
+    <b>正态性门控（Phase I）：</b>通过正态性检验（A-D p=0.4374 ≥ 0.05），可直接采用传统正态 Cpk/Ppk 公式。<br>
+    <b>Phase I 基准（前 20 组）：</b>受控状态 = <b>全部受控</b>，
+    Cp = <b>None</b>，Cpk = <b>2.165</b>，Ppk = <b>2.148</b>，预期短期不良率 = <b>0.0 PPM</b>。<br>
+    <b>全周期监控：</b>共触发 Nelson 判异 <b>9</b> 点（其中 Phase II 监控区报警 <b>9</b> 点），全周期 Ppk = <b>0.629</b>，实测超规格 <b>2</b> 件。<br>
+    <b>工程诊断：</b>过程受控且正态，能力充足（Cpk=2.165 ≥ 1.33，Ppk=2.148）。
+  </div>
+  <img src="01_spc_imr.png" alt="SPC 控制图">
+
+  
+        <h2>四、Gate 3 · QC 七大手法统计归因与警戒阈值反推（8D-D4/D5）</h2>
+        <div class="box">
+          <b>柏拉图 80% 关键少数：</b>热封强度偏低, 封口褶皱漏液（头号缺陷 热封强度偏低 占 <b>60.0%</b>）。<br>
+          <b>层别法显著性检验：</b>按 'HeatSealHead' 分层后，组间差异具有极高统计显著性（ANOVA p=3.6959e-08, Kruskal-Wallis p=9.2194e-05 < 0.05），重点异常源锁定为【2#封头】（均值=19.929, 超规格率=20.0%）。<br><b>散布图回归：</b>强相关（正相关，r=0.934, R²=0.873, p=4.47e-14）。<br><b>D5 物理警戒线反推：</b>当 SealTemp_C ≤ 176.84 时触发自动报警停机（对应安全保护线 Y=21.0949，距 LSL=18.0 预留 3σ 缓冲）
+        </div>
+        <img src="02_qc7_food.png" alt="QC7 归因看板">
+        
+  <h2>五、Gate 4 · 8D-D7 回写 PFMEA（AP 引擎）与 PPAP 准入评审</h2>
+            <div class="box" style="margin-bottom:12px;">
+              <b>AIAG-VDA 新版 PFMEA 闭环回写校验：</b>FMEA 回写校验通过：AP 由 H 降至 L（S=8 保持合规，O: 5->2，D: 7->3）。<br>
+              风险降级：AP <b>H -> L</b>（旧版 RPN：280 -> 48） · 校验状态：<span class="tag ok">PASS</span>
+            </div>
+            <div class="box"><b>PPAP 等级 3 综合评审结论：</b><span class="tag ok">完全批准（Full Approval · 签发 PSW 准予正式批量供货）</span></div>
+            <table><thead><tr><th>PPAP 黄金 6 件套审查项</th><th>状态</th><th>证据摘要</th></tr></thead><tbody><tr><td>1. MSA 测量系统报告</td><td><span class="tag ok">PASS</span></td><td>合格（绿灯·一致性良好）</td></tr><tr><td>2. SPC 初始过程能力研究</td><td><span class="tag ok">PASS</span></td><td>Phase I 受控且 初始能力 Ppk=2.148 ≥ 1.67</td></tr><tr><td>3. PFMEA & 控制计划风险门控</td><td><span class="tag ok">PASS</span></td><td>全部 1 项风险均已降至 AP=L 受控</td></tr><tr><td>4. 全尺寸测量报告（CMM）</td><td><span class="tag ok">PASS</span></td><td>图纸全部尺寸及 CTQ 实测 100% 合格</td></tr><tr><td>5. 材料与性能试验报告（PV）</td><td><span class="tag ok">PASS</span></td><td>材质证明 COA 及装配/耐久性能试验合格</td></tr><tr><td>6. PSW 零件提交保证书</td><td><span class="tag ok">PASS</span></td><td>已按默认等级 3 备齐 18 项支持资料并签署 PSW</td></tr></tbody></table>
+            
+</div>
+</body>
+</html>
