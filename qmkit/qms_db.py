@@ -29,7 +29,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 
-from . import aql
+from . import aql, data_gate
 
 plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
@@ -215,7 +215,7 @@ ORDER BY inspect_date ASC, cpk ASC;
 """
 
 SQL_AQL_SWITCHING_AUDIT = """
-WITH rolling_rejects AS (
+WITH window_audit AS (
     SELECT
         l.lot_id,
         l.supplier_id,
@@ -227,11 +227,22 @@ WITH rolling_rejects AS (
         l.defectives,
         l.ac,
         l.re,
-        SUM(CASE WHEN l.decision = 'REJECT' THEN 1 ELSE 0 END) OVER (
-            PARTITION BY l.supplier_id
-            ORDER BY l.inspect_date, l.lot_id
-            ROWS BETWEEN 4 PRECEDING AND CURRENT ROW
-        ) AS rejects_in_last_5_lots
+        CASE
+            WHEN l.severity = 'normal' THEN SUM(CASE WHEN l.decision = 'REJECT' THEN 1 ELSE 0 END) OVER (
+                PARTITION BY l.supplier_id, l.severity
+                ORDER BY l.inspect_date, l.lot_id
+                ROWS BETWEEN 4 PRECEDING AND CURRENT ROW
+            )
+            ELSE 0
+        END AS normal_rejects_in_last_5,
+        CASE
+            WHEN l.severity = 'tightened' THEN SUM(CASE WHEN l.decision = 'REJECT' THEN 1 ELSE 0 END) OVER (
+                PARTITION BY l.supplier_id, l.severity
+                ORDER BY l.inspect_date, l.lot_id
+                ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+            )
+            ELSE 0
+        END AS tightened_cum_rejects
     FROM iqc_lots l
     JOIN suppliers s ON l.supplier_id = s.supplier_id
 )
@@ -246,16 +257,20 @@ SELECT
     defectives,
     ac,
     re,
-    rejects_in_last_5_lots,
+    normal_rejects_in_last_5,
+    tightened_cum_rejects,
     CASE
-        WHEN rejects_in_last_5_lots >= 2 AND severity = 'normal'
+        WHEN severity = 'tightened' AND tightened_cum_rejects >= 5
+            THEN 'STOP_SHIPMENT_CLAUSE_9_4'
+        WHEN severity = 'tightened' AND decision = 'REJECT'
+            THEN 'TIGHTENED_REJECT_WARNING'
+        WHEN severity = 'normal' AND normal_rejects_in_last_5 >= 2
             THEN 'TRIGGER_TIGHTENED_INSPECTION'
-        WHEN rejects_in_last_5_lots >= 2 AND severity = 'tightened'
-            THEN 'HIGH_RISK_UNDER_TIGHTENED'
         ELSE 'NORMAL_MONITOR'
     END AS switching_action
-FROM rolling_rejects
-WHERE rejects_in_last_5_lots >= 2
+FROM window_audit
+WHERE (severity = 'normal' AND normal_rejects_in_last_5 >= 2)
+   OR (severity = 'tightened' AND decision = 'REJECT')
 ORDER BY inspect_date ASC, supplier_id ASC;
 """
 
@@ -269,19 +284,40 @@ WITH sup_ppm AS (
     FROM iqc_lots
     GROUP BY supplier_id
 ),
+open_capa_agg AS (
+    SELECT
+        supplier_id,
+        COUNT(*) AS open_capa_count,
+        GROUP_CONCAT(capa_id, ', ') AS open_capa_ids,
+        MIN(due_date) AS earliest_due_date,
+        MAX(
+            CASE
+                WHEN julianday(?) > julianday(due_date)
+                    THEN CAST(julianday(?) - julianday(due_date) AS INTEGER)
+                ELSE 0
+            END
+        ) AS overdue_days
+    FROM capa_8d
+    WHERE status != 'CLOSED'
+    GROUP BY supplier_id
+),
 latest_ppap AS (
     SELECT
-        p.supplier_id,
-        p.part_no,
-        p.decision AS ppap_decision,
-        p.grr_pct,
-        p.initial_ppk
-    FROM ppap_records p
-    WHERE p.submission_date = (
-        SELECT MAX(p2.submission_date)
-        FROM ppap_records p2
-        WHERE p2.supplier_id = p.supplier_id
+        supplier_id,
+        part_no,
+        decision AS ppap_decision,
+        grr_pct,
+        initial_ppk
+    FROM (
+        SELECT
+            p.*,
+            ROW_NUMBER() OVER (
+                PARTITION BY p.supplier_id
+                ORDER BY p.submission_date DESC, p.ppap_id DESC
+            ) AS rn
+        FROM ppap_records p
     )
+    WHERE rn = 1
 )
 SELECT
     s.supplier_id,
@@ -289,19 +325,15 @@ SELECT
     s.tier,
     COALESCE(sp.overall_ppm, 0.0) AS overall_ppm,
     COALESCE(sp.rejected_lots, 0) AS rejected_lots,
-    c.capa_id,
-    c.issue_desc,
-    c.status AS capa_status,
-    c.due_date,
-    CASE
-        WHEN c.capa_id IS NOT NULL AND c.status != 'CLOSED' AND julianday(?) > julianday(c.due_date)
-            THEN CAST(julianday(?) - julianday(c.due_date) AS INTEGER)
-        ELSE 0
-    END AS overdue_days,
+    COALESCE(oc.open_capa_count, 0) AS open_capa_count,
+    COALESCE(oc.open_capa_ids, '-') AS open_capa_ids,
+    oc.earliest_due_date,
+    COALESCE(oc.overdue_days, 0) AS overdue_days,
     COALESCE(lp.ppap_decision, 'NONE') AS latest_ppap_decision,
     lp.grr_pct,
+    lp.initial_ppk,
     CASE
-        WHEN (c.status != 'CLOSED' AND julianday(?) > julianday(c.due_date))
+        WHEN COALESCE(oc.overdue_days, 0) > 0
              OR COALESCE(lp.ppap_decision, '') = 'REJECTED'
              OR COALESCE(sp.overall_ppm, 0) >= 15000
             THEN 'HIGH'
@@ -312,7 +344,7 @@ SELECT
     END AS composite_risk
 FROM suppliers s
 LEFT JOIN sup_ppm sp ON s.supplier_id = sp.supplier_id
-LEFT JOIN capa_8d c ON s.supplier_id = c.supplier_id AND c.status != 'CLOSED'
+LEFT JOIN open_capa_agg oc ON s.supplier_id = oc.supplier_id
 LEFT JOIN latest_ppap lp ON s.supplier_id = lp.supplier_id
 ORDER BY
     CASE composite_risk WHEN 'HIGH' THEN 1 WHEN 'MEDIUM' THEN 2 ELSE 3 END,
@@ -428,6 +460,95 @@ class QMSDatabase:
         )
         self.conn.commit()
 
+    def import_iqc_csv(self, file_path: str) -> int:
+        """
+        从外部 CSV / Excel 批量导入来料检验记录至 SQLite，自动注册供应商并执行 GB/T 2828.1 判定。
+        必备列：lot_id, supplier_id, part_no, inspect_date, lot_size, defectives
+        可选列：supplier_name, category, tier, aql, level, severity, cpk, ppk
+        """
+        df = data_gate.load_tabular_file(file_path)
+        required = {"lot_id", "supplier_id", "part_no", "inspect_date", "lot_size", "defectives"}
+        missing = required - set(df.columns)
+        if missing:
+            raise ValueError(f"导入文件缺少必备列: {sorted(missing)}")
+
+        count = 0
+        for _, row in df.iterrows():
+            sup_id = str(row["supplier_id"]).strip()
+            sup_name = str(row["supplier_name"]).strip() if "supplier_name" in df.columns and pd.notna(row["supplier_name"]) else sup_id
+            cat = str(row["category"]).strip() if "category" in df.columns and pd.notna(row["category"]) else "通用物料"
+            tier = str(row["tier"]).strip() if "tier" in df.columns and pd.notna(row["tier"]) else "B"
+            self.add_supplier(sup_id, sup_name, cat, tier=tier)
+
+            aql_v = float(row["aql"]) if "aql" in df.columns and pd.notna(row["aql"]) else 0.65
+            lv = str(row["level"]).strip() if "level" in df.columns and pd.notna(row["level"]) else "II"
+            sev = str(row["severity"]).strip() if "severity" in df.columns and pd.notna(row["severity"]) else "normal"
+            cpk = float(row["cpk"]) if "cpk" in df.columns and pd.notna(row["cpk"]) else None
+            ppk = float(row["ppk"]) if "ppk" in df.columns and pd.notna(row["ppk"]) else None
+
+            self.log_iqc_lot(
+                lot_id=str(row["lot_id"]).strip(),
+                supplier_id=sup_id,
+                part_no=str(row["part_no"]).strip(),
+                inspect_date=str(row["inspect_date"]).strip(),
+                lot_size=int(row["lot_size"]),
+                defectives=int(row["defectives"]),
+                aql_val=aql_v,
+                level=lv,
+                severity=sev,
+                cpk=cpk,
+                ppk=ppk,
+            )
+            count += 1
+        return count
+
+    def ingest_closed_loop_result(
+        self,
+        ppap_id: str,
+        supplier_id: str,
+        part_no: str,
+        submission_date: str,
+        msa_gate: Optional[Dict],
+        spc_res: Dict,
+        ppap_res: Dict,
+        lot_id: Optional[str] = None,
+        lot_size: int = 1000,
+        defectives: int = 0,
+        aql_val: float = 0.65,
+    ) -> None:
+        """将 Gate 1~4 闭环真实算出的 MSA %GR&R、SPC Cpk/Ppk 与 PPAP 评审结论直接入库 SQLite。"""
+        grr_pct = None
+        if msa_gate and "primary_anova" in msa_gate:
+            grr_pct = msa_gate["primary_anova"].get("pct_study_var_GRR")
+        cap = spc_res.get("capability_phase1", {})
+        cpk_val = cap.get("Cpk")
+        ppk_val = cap.get("Ppk")
+
+        self.add_ppap_record(
+            ppap_id=ppap_id,
+            supplier_id=supplier_id,
+            part_no=part_no,
+            level=int(ppap_res.get("submission_level", 3)),
+            submission_date=submission_date,
+            decision=str(ppap_res.get("decision_code", "INTERIM")),
+            grr_pct=round(float(grr_pct), 2) if grr_pct is not None else None,
+            initial_ppk=round(float(ppk_val), 3) if ppk_val is not None else None,
+        )
+        if lot_id:
+            self.log_iqc_lot(
+                lot_id=lot_id,
+                supplier_id=supplier_id,
+                part_no=part_no,
+                inspect_date=submission_date,
+                lot_size=lot_size,
+                defectives=defectives,
+                aql_val=aql_val,
+                level="II",
+                severity="normal",
+                cpk=round(float(cpk_val), 3) if cpk_val is not None else None,
+                ppk=round(float(ppk_val), 3) if ppk_val is not None else None,
+            )
+
     # ---- 分析型 SQL 接口 ----
 
     def query_supplier_monthly_ppm(self) -> pd.DataFrame:
@@ -450,7 +571,7 @@ class QMSDatabase:
         return pd.read_sql_query(
             SQL_OVERDUE_8D_AND_PPAP_RISK,
             self.conn,
-            params=(as_of_date, as_of_date, as_of_date),
+            params=(as_of_date, as_of_date),
         )
 
     def query_all_lots(self) -> pd.DataFrame:
@@ -639,9 +760,9 @@ def _df_to_html_table(df: pd.DataFrame) -> str:
         for c in df.columns:
             val = "" if pd.isna(r[c]) else str(r[c])
             cls = ""
-            if val in ("HIGH", "REJECT", "CRITICAL_BELOW_TARGET_AND_DROPPING", "TRIGGER_TIGHTENED_INSPECTION", "HIGH_RISK_UNDER_TIGHTENED"):
+            if val in ("HIGH", "REJECT", "CRITICAL_BELOW_TARGET_AND_DROPPING", "TRIGGER_TIGHTENED_INSPECTION", "STOP_SHIPMENT_CLAUSE_9_4"):
                 cls = " class='bad'"
-            elif val in ("MEDIUM", "INTERIM", "CONSECUTIVE_3LOT_DEGRADATION", "BELOW_TARGET_CPK"):
+            elif val in ("MEDIUM", "INTERIM", "CONSECUTIVE_3LOT_DEGRADATION", "BELOW_TARGET_CPK", "TIGHTENED_REJECT_WARNING"):
                 cls = " class='warn'"
             elif val in ("LOW", "ACCEPT", "FULL_APPROVAL", "CLOSED"):
                 cls = " class='ok'"

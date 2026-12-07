@@ -104,6 +104,19 @@ _REDUCED_DIAGONAL: Dict[int, object] = {
 }
 
 
+# GB/T 2828.1-2012 第 9.3.3.2 条：正常检验 Ac >= 2 时，AQL 收严一档对应的参考接收数
+# （来自表 2-A 相邻左列 d-1，用于判定是否 +3 分或归零）
+_NEXT_STRICTER_AC_FOR_SCORE: Dict[int, int] = {
+    2: 1,
+    3: 2,
+    5: 3,
+    7: 5,
+    10: 7,
+    14: 10,
+    21: 14,
+}
+
+
 @dataclass
 class AQLSamplingPlan:
     lot_size: int
@@ -122,6 +135,19 @@ class AQLSamplingPlan:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+# GB/T 2828.1-2012 第 9.3.3.2 条：正常检验 Ac >= 2 时，AQL 收严一档对应的参考接收数
+# （来自表 2-A 相邻左列 d-1，用于判定是否 +3 分或归零）
+_NEXT_STRICTER_AC_FOR_SCORE: Dict[int, int] = {
+    2: 1,
+    3: 2,
+    5: 3,
+    7: 5,
+    10: 7,
+    14: 10,
+    21: 14,
+}
 
 
 @dataclass
@@ -223,38 +249,49 @@ def get_sampling_plan(
     arrow = "NONE"
     d = r + c
     eff_r = r
+    max_r = len(CODE_LETTERS) - 1
 
     if d < min_d:
-        eff_r = min(len(CODE_LETTERS) - 1, min_d - c)
+        eff_r = min(max_r, min_d - c)
         arrow = "DOWN"
     elif d > max_d:
         eff_r = max(0, max_d - c)
         arrow = "UP"
-    else:
-        entry = diag_map[d]
-        if entry == "DOWN":
-            eff_r = min(len(CODE_LETTERS) - 1, r + 1)
-            arrow = "DOWN"
-        elif entry == "UP":
-            eff_r = max(0, r - 1)
-            arrow = "UP"
 
-    eff_d = eff_r + c
-    # 若箭头触达边界（如 R 行仍不足 min_d 或 A 行仍高于 max_d），就近锁定
-    if eff_d < min_d:
-        ac, re_num = diag_map[min_d]  # type: ignore[misc]
-    elif eff_d > max_d:
-        ac, re_num = diag_map[max_d]  # type: ignore[misc]
-    else:
+    # 若落在箭头格（UP/DOWN），沿箭头追踪至首个有效 (Ac, Re)；若触及表顶/表底则反向就近取首个有效方案
+    while True:
+        eff_d = eff_r + c
+        if eff_d < min_d:
+            ac, re_num = diag_map[min_d]  # type: ignore[misc]
+            break
+        if eff_d > max_d:
+            ac, re_num = diag_map[max_d]  # type: ignore[misc]
+            break
         val = diag_map[eff_d]
         if isinstance(val, tuple):
             ac, re_num = val
-        elif val == "DOWN":
-            eff_r = min(len(CODE_LETTERS) - 1, eff_r + 1)
-            ac, re_num = diag_map[min(max_d, eff_r + c)]  # type: ignore[misc]
-        else:
-            eff_r = max(0, eff_r - 1)
-            ac, re_num = diag_map[max(min_d, eff_r + c)]  # type: ignore[misc]
+            break
+        if val == "UP":
+            if eff_r > 0:
+                eff_r -= 1
+                arrow = "UP"
+            else:
+                # 已在表顶字码 A 无法继续上移，按标准表向下追踪至首个有效方案（如 A@AQL10.0 -> C: 1/2）
+                while eff_r < max_r and not isinstance(diag_map.get(eff_r + c), tuple):
+                    eff_r += 1
+                arrow = "DOWN"
+                ac, re_num = diag_map[min(max_d, eff_r + c)]  # type: ignore[misc]
+                break
+        else:  # "DOWN"
+            if eff_r < max_r:
+                eff_r += 1
+                arrow = "DOWN"
+            else:
+                while eff_r > 0 and not isinstance(diag_map.get(eff_r + c), tuple):
+                    eff_r -= 1
+                arrow = "UP"
+                ac, re_num = diag_map[max(min_d, eff_r + c)]  # type: ignore[misc]
+                break
 
     eff_code = CODE_LETTERS[eff_r]
     raw_n = size_table[eff_code]
@@ -262,6 +299,10 @@ def get_sampling_plan(
     # GB/T 2828.1 第 11.1 条：若样本量 >= 批量，实施 100% 检验
     is_100pct = raw_n >= lot_size
     final_n = lot_size if is_100pct else raw_n
+    # 防御性保护：极端小批量配超大 AQL 时，确保 Ac < final_n 且 Re = Ac + 1
+    if ac >= final_n:
+        ac = max(0, final_n - 1)
+        re_num = ac + 1
 
     p_aql = std_aql / 100.0
     pa_at_aql = float(stats.binom.cdf(ac, final_n, p_aql))
@@ -412,6 +453,156 @@ def evaluate_switching_rules(
         "rejected_lots": sum(1 for x in lot_accepted_history if not x),
         "transitions": [h for h in history_log if h["event"] != "保持"],
         "trace": history_log,
+    }
+
+
+def update_switching_score(current_score: int, ac: int, defectives: int) -> Tuple[int, str]:
+    """
+    GB/T 2828.1-2012 (ISO 2859-1:1999) 第 9.3.3.2 条：一次抽样转移得分计算。
+
+    规则：
+    - 当 Ac >= 2：若把 AQL 收严一档仍可接收（d <= stricter_ac），得分 +3；否则归零。
+    - 当 Ac = 0 或 1：若该批接收（d <= Ac），得分 +2；否则归零。
+    - 累计得分 >= 30（且生产稳定、负责部门批准）时，可由正常检验转入放宽检验。
+    """
+    if ac >= 2:
+        stricter_ac = _NEXT_STRICTER_AC_FOR_SCORE.get(ac, max(0, ac - 1))
+        if defectives <= stricter_ac:
+            return current_score + 3, f"+3（Ac={ac}>=2 且 d={defectives}<=加严一档Ac={stricter_ac}）"
+        return 0, f"归零（Ac={ac}>=2 但 d={defectives}>加严一档Ac={stricter_ac}）"
+    else:
+        if defectives <= ac:
+            return current_score + 2, f"+2（Ac={ac}<=1 且接收 d={defectives}）"
+        return 0, f"归零（Ac={ac}<=1 且拒收 d={defectives}）"
+
+
+def simulate_aql_inspection(
+    lots: List[Dict],
+    aql: float = 0.65,
+    level: str = "II",
+    initial_severity: str = "normal",
+    allow_reduced: bool = True,
+) -> Dict:
+    """
+    GB/T 2828.1-2012 完整动态逐批抽检与转移状态机（含正统转移得分 >= 30 规则）。
+
+    参数
+    ----
+    lots : list of dict
+        每批包含 {"lot_size": int, "defectives": int, 可选 "lot_id": str}
+        （若某批在动态严格度下样本量变化，请保证 defectives <= 当前样本量）
+    aql : float
+        接收质量限 AQL
+    level : str
+        检验水平（默认 "II"）
+    initial_severity : str
+        初始严格度（默认 "normal"）
+    allow_reduced : bool
+        是否允许满足转移得分 >= 30 时自动转入放宽检验（默认 True）
+    """
+    sev = initial_severity.strip().lower()
+    if sev not in ("normal", "tightened", "reduced"):
+        raise ValueError("initial_severity 必须为 'normal', 'tightened' 或 'reduced'")
+
+    switching_score = 0
+    normal_window: List[bool] = []
+    tightened_consec_accept = 0
+    tightened_reject_cum = 0
+    discontinued = False
+
+    trace = []
+    for idx, item in enumerate(lots, start=1):
+        lot_id = item.get("lot_id", f"LOT-{idx:03d}")
+        lot_size = int(item["lot_size"])
+        defectives = int(item["defectives"])
+        prev_sev = sev
+
+        if discontinued:
+            trace.append({
+                "lot_index": idx, "lot_id": lot_id, "lot_size": lot_size,
+                "severity_used": "discontinued", "sample_size": 0, "ac": 0, "re": 0,
+                "defectives": defectives, "decision": "STOPPED",
+                "switching_score": 0, "score_note": "已暂停检验",
+                "severity_after": "discontinued", "event": "暂停检验中（需完成8D整改重审）",
+            })
+            continue
+
+        dec = evaluate_lot(lot_size=lot_size, defectives=defectives, aql=aql, level=level, severity=sev)
+        accepted = dec.decision == "ACCEPT"
+        event = "保持"
+        score_note = "-"
+
+        if sev == "normal":
+            normal_window.append(accepted)
+            if len(normal_window) > 5:
+                normal_window.pop(0)
+            switching_score, score_note = update_switching_score(switching_score, dec.plan.ac, defectives)
+
+            if sum(1 for ok in normal_window if not ok) >= 2:
+                sev = "tightened"
+                normal_window.clear()
+                switching_score = 0
+                tightened_consec_accept = 0
+                tightened_reject_cum = 0
+                event = "正常 -> 加严（连续<=5批内2批拒收）"
+            elif allow_reduced and switching_score >= 30:
+                sev = "reduced"
+                normal_window.clear()
+                event = f"正常 -> 放宽（转移得分={switching_score} >= 30）"
+
+        elif sev == "tightened":
+            switching_score = 0
+            if accepted:
+                tightened_consec_accept += 1
+                if tightened_consec_accept >= 5:
+                    sev = "normal"
+                    tightened_consec_accept = 0
+                    tightened_reject_cum = 0
+                    normal_window.clear()
+                    event = "加严 -> 正常（连续5批获接收）"
+            else:
+                tightened_consec_accept = 0
+                tightened_reject_cum += 1
+                if tightened_reject_cum >= 5:
+                    discontinued = True
+                    sev = "discontinued"
+                    event = "加严 -> 暂停检验 STOP_SHIPMENT（加严下累计5批拒收，第9.4条）"
+
+        elif sev == "reduced":
+            if not accepted:
+                sev = "normal"
+                switching_score = 0
+                normal_window = [False]
+                event = "放宽 -> 正常（出现拒收批，立即恢复正常检验）"
+
+        trace.append({
+            "lot_index": idx,
+            "lot_id": lot_id,
+            "lot_size": lot_size,
+            "severity_used": prev_sev,
+            "sample_size": dec.plan.sample_size,
+            "ac": dec.plan.ac,
+            "re": dec.plan.re,
+            "defectives": defectives,
+            "decision": dec.decision,
+            "switching_score": switching_score,
+            "score_note": score_note,
+            "severity_after": sev,
+            "event": event,
+        })
+
+    return {
+        "aql": aql,
+        "level": level,
+        "initial_severity": initial_severity,
+        "final_severity": sev,
+        "final_switching_score": switching_score,
+        "discontinued": discontinued,
+        "total_lots": len(lots),
+        "accepted_lots": sum(1 for r in trace if r["decision"] == "ACCEPT"),
+        "rejected_lots": sum(1 for r in trace if r["decision"] == "REJECT"),
+        "transitions": [r for r in trace if r["event"] != "保持"],
+        "trace": trace,
     }
 
 

@@ -87,6 +87,7 @@ def run_demo_auto():
     print(f"[AUTO DONE] Phase I 受控={spc_res['phase1_in_control']}, Cpk={spc_res['capability_phase1']['Cpk']}, "
           f"Ppk={spc_res['capability_phase1']['Ppk']}, 反推模温警戒线={alert_t}℃, PPAP={ppap_res['decision_code']}")
     print(f"            报告路径: {html_path}")
+    return {"msa_after": msa_after, "spc_res": spc_res, "ppap_res": ppap_res}
 
 
 def run_demo_food():
@@ -134,6 +135,7 @@ def run_demo_food():
     print(f"[FOOD DONE] Kappa={attr_msa['overall_kappa_vs_standard']}, 漏判率={attr_msa['overall_miss_rate_pct']}%, "
           f"I-MR Cpk(Cpl)={spc_res['capability_phase1']['Cpk']}, PPAP={ppap_res['decision_code']}")
     print(f"            报告路径: {html_path}")
+    return {"msa_after": None, "spc_res": spc_res, "ppap_res": ppap_res}
 
 
 def run_demo_secom():
@@ -183,7 +185,7 @@ def run_demo_secom():
     print(f"                 报告路径: {html_path}")
 
 
-def run_demo_qms():
+def run_demo_qms(live_results=None):
     """QMS & IQC 实战：SQLite 供应商质量台账（4 表 SQL 分析）+ GB/T 2828.1 AQL 抽样与转移审计。"""
     out = os.path.join(OUT_DIR, "qms_iqc")
     os.makedirs(out, exist_ok=True)
@@ -194,6 +196,25 @@ def run_demo_qms():
     db = qms_db.QMSDatabase(db_path)
     try:
         qms_db.seed_demo_qms_data(db)
+        # 若上游汽车/食品闭环案例已运行，直接把真实算出的 MSA/SPC/PPAP 结论实时入库覆盖对应记录
+        if live_results:
+            if "auto" in live_results and live_results["auto"]:
+                a = live_results["auto"]
+                db.ingest_closed_loop_result(
+                    ppap_id="PPAP-01-LIVE", supplier_id="SUP-01", part_no="HV-CON-10",
+                    submission_date="2026-04-29",
+                    msa_gate=a["msa_after"], spc_res=a["spc_res"], ppap_res=a["ppap_res"],
+                    lot_id="L2604-AUTO-LIVE", lot_size=1000, defectives=0, aql_val=0.65,
+                )
+            if "food" in live_results and live_results["food"]:
+                f = live_results["food"]
+                db.ingest_closed_loop_result(
+                    ppap_id="PPAP-03-LIVE", supplier_id="SUP-03", part_no="PKG-LID-18",
+                    submission_date="2026-04-29",
+                    msa_gate=None, spc_res=f["spc_res"], ppap_res=f["ppap_res"],
+                    lot_id="L2604-FOOD-LIVE", lot_size=800, defectives=0, aql_val=1.0,
+                )
+
         scorecard = db.query_supplier_scorecard()
         cpk_alerts = db.query_cpk_degradation_alerts(cpk_threshold=1.33)
         aql_audit = db.query_aql_switching_audit()
@@ -262,14 +283,15 @@ def main():
     args = parser.parse_args()
 
     if args.demo:
+        live_results = {}
         if args.demo in ("all", "auto"):
-            run_demo_auto()
+            live_results["auto"] = run_demo_auto()
         if args.demo in ("all", "food"):
-            run_demo_food()
+            live_results["food"] = run_demo_food()
         if args.demo in ("all", "secom"):
             run_demo_secom()
         if args.demo in ("all", "qms"):
-            run_demo_qms()
+            run_demo_qms(live_results=live_results if live_results else None)
     elif args.aql_lot is not None:
         if args.defectives is not None:
             res = aql.evaluate_lot(args.aql_lot, args.defectives, aql=args.aql, level=args.level, severity=args.severity)
