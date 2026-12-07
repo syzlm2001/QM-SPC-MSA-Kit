@@ -7,4 +7,5 @@ build/
 .venv/
 data/real_benchmark/secom/
 outputs/custom*/
+*.db
 *.log

@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qmkit"
-version = "2.0.0"
-description = "Industrial Quality Engineering Toolkit: Data Gate, MSA (A&R + ANOVA + Kappa), SPC (Normality + Xbar-R/S/I-MR + 8 Nelson Rules), QC7, AIAG-VDA FMEA AP & PPAP Gate"
+version = "2.1.0"
+description = "Industrial Quality Engineering Toolkit: Data Gate, MSA (A&R + ANOVA + Kappa), SPC (Normality + Xbar-R/S/I-MR + 8 Nelson Rules), QC7, AIAG-VDA FMEA AP, PPAP Gate, GB/T 2828.1 AQL & SQLite QMS SQL Engine"
 requires-python = ">=3.9"
 dependencies = [
     "numpy>=1.24",

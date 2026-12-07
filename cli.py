@@ -17,7 +17,7 @@ import os
 import json
 import pandas as pd
 
-from qmkit import data_gate, msa, spc, qc7, fmea_ppap, report
+from qmkit import data_gate, msa, spc, qc7, fmea_ppap, aql, qms_db, report
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(ROOT, "data")
@@ -183,6 +183,41 @@ def run_demo_secom():
     print(f"                 报告路径: {html_path}")
 
 
+def run_demo_qms():
+    """QMS & IQC 实战：SQLite 供应商质量台账（4 表 SQL 分析）+ GB/T 2828.1 AQL 抽样与转移审计。"""
+    out = os.path.join(OUT_DIR, "qms_iqc")
+    os.makedirs(out, exist_ok=True)
+    db_path = os.path.join(out, "qms_ledger.db")
+    if os.path.exists(db_path):
+        os.remove(db_path)
+
+    db = qms_db.QMSDatabase(db_path)
+    try:
+        qms_db.seed_demo_qms_data(db)
+        scorecard = db.query_supplier_scorecard()
+        cpk_alerts = db.query_cpk_degradation_alerts(cpk_threshold=1.33)
+        aql_audit = db.query_aql_switching_audit()
+        risk_board = db.query_overdue_8d_and_ppap_risk(as_of_date="2026-04-30")
+
+        chart_path = os.path.join(out, "01_qms_aql_dashboard.png")
+        qms_db.plot_qms_aql_dashboard(db, chart_path)
+        html_path = qms_db.generate_qms_html_report(
+            db, chart_rel_path="01_qms_aql_dashboard.png",
+            out_path=os.path.join(out, "QMS_IQC_SQL_Report.html"),
+            as_of_date="2026-04-30",
+        )
+        top_risk = risk_board.iloc[0]
+        print(
+            f"[QMS & AQL DONE] 供应商={len(scorecard)}家, 总批次={int(scorecard['total_lots'].sum())}批, "
+            f"SQL Cpk退化预警={len(cpk_alerts)}条, AQL加严触发={len(aql_audit)}条, "
+            f"最高风险={top_risk['supplier_name']}(PPM={top_risk['overall_ppm']}, 8D超期={top_risk['overdue_days']}天)"
+        )
+        print(f"                 数据库: {db_path}")
+        print(f"                 报告路径: {html_path}")
+    finally:
+        db.close()
+
+
 def run_custom_csv(args):
     """通用模式：接收任意外部 CSV / Excel 文件一键运行 Gate 0 + SPC 并导出 HTML 报告。"""
     out = args.out or os.path.join(OUT_DIR, "custom_run")
@@ -209,8 +244,8 @@ def run_custom_csv(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="qmkit v2.0 质量工程闭环命令行工具")
-    parser.add_argument("--demo", choices=["all", "auto", "food", "secom"], help="运行内置演示案例")
+    parser = argparse.ArgumentParser(description="qmkit v2.1 质量工程闭环与 QMS/AQL 命令行工具")
+    parser.add_argument("--demo", choices=["all", "auto", "food", "secom", "qms"], help="运行内置演示案例")
     parser.add_argument("--csv", help="通用模式：外部 CSV 或 Excel (.xlsx) 文件路径")
     parser.add_argument("--val", help="通用模式：CTQ 数值列名")
     parser.add_argument("--subgroup", default=None, help="通用模式：可选子组列名（不填则自动 I-MR）")
@@ -219,6 +254,11 @@ def main():
     parser.add_argument("--phase1", type=int, default=None, help="Phase I 基准组数")
     parser.add_argument("--unit", default="mm", help="测量单位")
     parser.add_argument("--out", default=None, help="输出目录")
+    parser.add_argument("--aql-lot", type=int, default=None, help="GB/T 2828.1 快捷查表：交验批量 N")
+    parser.add_argument("--aql", type=float, default=0.65, help="GB/T 2828.1 接收质量限 AQL（默认 0.65）")
+    parser.add_argument("--level", default="II", help="检验水平（S-1~S-4, I, II, III，默认 II）")
+    parser.add_argument("--severity", default="normal", choices=["normal", "tightened", "reduced"], help="严格度")
+    parser.add_argument("--defectives", type=int, default=None, help="可选：输入抽检不合格品数输出判定结论")
     args = parser.parse_args()
 
     if args.demo:
@@ -228,6 +268,15 @@ def main():
             run_demo_food()
         if args.demo in ("all", "secom"):
             run_demo_secom()
+        if args.demo in ("all", "qms"):
+            run_demo_qms()
+    elif args.aql_lot is not None:
+        if args.defectives is not None:
+            res = aql.evaluate_lot(args.aql_lot, args.defectives, aql=args.aql, level=args.level, severity=args.severity)
+            print(json.dumps(res.to_dict(), ensure_ascii=False, indent=2))
+        else:
+            plan = aql.get_sampling_plan(args.aql_lot, aql=args.aql, level=args.level, severity=args.severity)
+            print(json.dumps(plan.to_dict(), ensure_ascii=False, indent=2))
     elif args.csv and args.val:
         run_custom_csv(args)
     else:
