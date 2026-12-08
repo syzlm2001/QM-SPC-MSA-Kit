@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>半导体晶圆制程良率异常分析与 8D / PFMEA / 控制计划实战报告（UCI SECOM）</title>
+<style>
+  @page { size: A4 landscape; margin: 10mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif; background: #f4f6f7; color: #1e293b; margin: 0; line-height: 1.55; }
+  .hero { background: linear-gradient(120deg, #0d5c63, #12747d); color: #fff; padding: 22px 32px; }
+  .hero h1 { margin: 0 0 6px; font-size: 21px; letter-spacing: .4px; }
+  .hero .sub { font-size: 13px; opacity: .92; }
+  .wrap { max-width: 1260px; margin: 18px auto 36px; padding: 0 20px; }
+  .notice { background: #eef7f7; border-left: 4px solid #0d5c63; padding: 11px 15px; border-radius: 6px; font-size: 12.8px; color: #1e3a3d; margin-bottom: 16px; }
+  .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 18px; }
+  .kpi { background: #fff; border: 1px solid #dce6e7; border-radius: 10px; padding: 14px 16px; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  .kpi .k { font-size: 12px; color: #64748b; font-weight: 600; }
+  .kpi .v { font-size: 20px; font-weight: 800; color: #0d5c63; margin: 4px 0 2px; }
+  .kpi .v.red { color: #b91c1c; }
+  .kpi .v.green { color: #047857; }
+  .kpi .d { font-size: 11.8px; color: #475569; }
+  .card { background: #fff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 18px 22px; margin-bottom: 18px; box-shadow: 0 2px 8px rgba(0,0,0,.03); }
+  h2 { font-size: 16px; color: #0d5c63; margin: 0 0 12px; border-left: 4px solid #0d5c63; padding-left: 10px; }
+  h3 { font-size: 14px; color: #0f172a; margin: 14px 0 8px; }
+  img.dash { width: 100%; border-radius: 8px; border: 1px solid #e2e8f0; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.4px; margin-top: 8px; }
+  th, td { border: 1px solid #dbe4e6; padding: 7px 9px; text-align: left; vertical-align: top; }
+  th { background: #eff6f6; color: #0d5c63; font-weight: 700; }
+  tr.hl-row { background: #f0fdf4; }
+  .badge { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .badge.bad { background: #fee2e2; color: #b91c1c; }
+  .badge.warn { background: #fef3c7; color: #b45309; }
+  .badge.ok { background: #dcfce7; color: #047857; }
+  .badge.info { background: #e0f2fe; color: #0369a1; }
+  .d-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-bottom: 12px; }
+  .d-box { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 12px 14px; font-size: 12.8px; }
+  .d-box .dt { font-weight: 700; color: #0d5c63; margin-bottom: 5px; font-size: 13.5px; }
+  ul.why { margin: 6px 0 0 18px; padding: 0; font-size: 12.8px; }
+  ul.why li { margin-bottom: 5px; }
+  .print-btn { float: right; background: #f3a51d; color: #1c1917; border: 0; border-radius: 6px; padding: 7px 14px; font-weight: 700; cursor: pointer; font-size: 12.5px; }
+  @media print { .print-btn { display: none; } body { background: #fff; } .card { box-shadow: none; page-break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="hero">
+  <button class="print-btn" onclick="window.print()">打印 / 导出作品集 PDF</button>
+  <h1>半导体晶圆制程良率异常分析与 8D / PFMEA / 控制计划实战报告</h1>
+  <div class="sub">数据集来源：UCI SECOM 公开半导体制造数据集（1,567 批 × 590 维传感器） ｜ 方法体系：IATF 16949 · AIAG-VDA FMEA · GB/T 2828.1 · Python 统计诊断</div>
+</div>
+
+<div class="wrap">
+  <div class="notice">
+    <b>数据口径与真实性声明：</b>本报告中的所有良率分层、590 维传感器缺失/恒定门控、Mann-Whitney U + Benjamini-Hochberg FDR 筛查、Spearman 共线性矩阵及多参数联锁历史回测指标，均 100% 由真实公开工业数据集 <b>UCI SECOM</b> 编程复现计算得出；报告中的 8D 整改框架、AIAG-VDA PFMEA、过程控制计划（CP）与 SIP 规范为基于上述真实统计发现、严格遵循 IATF 16949 标准构建的质量工程实战交付样本。
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi">
+      <div class="k">真实产线基线不良率</div>
+      <div class="v red">6.64% (66,369 PPM)</div>
+      <div class="d">104 批失效 / 1567 晶圆测试批次（7 月峰值 22.2%）</div>
+    </div>
+    <div class="kpi">
+      <div class="k">590 维传感器门控与降维</div>
+      <div class="v">590 → 435 → 17 → 5 KPC</div>
+      <div class="d">过滤 116 恒定 + 32 高缺失；FDR&lt;0.05 显著 17 路</div>
+    </div>
+    <div class="kpi">
+      <div class="k">常态方案 · 双参数 P85 联锁</div>
+      <div class="v green">漏放行 PPM -37.6%</div>
+      <div class="d">拦截 21.4% 批次捕获 51.0% 失效（命中倍率 2.38×）</div>
+    </div>
+    <div class="kpi">
+      <div class="k">D3 临时围堵 · 单参数 P90 预警</div>
+      <div class="v green">漏放行 PPM -47.5%</div>
+      <div class="d">拦截 34.1% 批次捕获 65.4% 失效（68/104 批）</div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>一、四宫格统计诊断与联锁回测看板</h2>
+    <img class="dash" src="01_secom_8d_dashboard.png" alt="UCI SECOM 质量诊断看板">
+  </div>
+
+  <div class="card">
+    <h2>二、TOP 5 独立关键工艺参数（KPC）统计诊断与联锁回测明细</h2>
+    <p style="font-size:12.8px;color:#475569;margin:0 0 8px;">
+      对全部 590 个传感器执行数据门控（排除 116 个恒定僵死通道、32 个缺失率 &gt;20% 通道及 7 个低基数通道）后，对余下 435 个有效通道执行双侧 Mann-Whitney U 检验与 BH-FDR 多重检验校正，并按 Spearman |ρ| &lt; 0.75 去重，锁定 5 项独立核心 KPC：
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>KPC 编号</th><th>传感器通道</th><th>偏移方向</th><th>BH-FDR q 值</th>
+          <th>Pass → Fail 中位数</th><th>高尾 vs 低尾不良率（风险比）</th><th>历史 P85 / P90 预警限</th><th>共线性审计</th>
+        </tr>
+      </thead>
+      <tbody><tr><td><b>KPC-01</b></td><td><b>Sensor_59</b></td><td><span class="badge warn">正向偏高</span></td><td>2.47e-08</td><td>0.7223 → <b>5.5223</b></td><td><b style='color:#b91c1c;'>16.67%</b> vs 5.13%（3.2×）</td><td>≤ 6.6620 / ≤ 14.0082</td><td>独立通道</td></tr><tr><td><b>KPC-02</b></td><td><b>Sensor_103</b></td><td><span class="badge warn">正向偏高</span></td><td>2.08e-06</td><td>-0.0102 → <b>-0.0082</b></td><td><b style='color:#b91c1c;'>14.81%</b> vs 5.06%（2.9×）</td><td>≤ -0.0068 / ≤ -0.0058</td><td>独立通道</td></tr><tr><td><b>KPC-03</b></td><td><b>Sensor_510</b></td><td><span class="badge warn">正向偏高</span></td><td>5.01e-04</td><td>46.3768 → <b>58.2324</b></td><td><b style='color:#b91c1c;'>15.29%</b> vs 1.91%（8.0×）</td><td>≤ 73.4247 / ≤ 86.1338</td><td>独立通道</td></tr><tr><td><b>KPC-04</b></td><td><b>Sensor_477</b></td><td><span class="badge warn">正向偏高</span></td><td>3.50e-03</td><td>5.1912 → <b>6.1204</b></td><td><b style='color:#b91c1c;'>16.56%</b> vs 2.55%（6.5×）</td><td>≤ 7.6836 / ≤ 8.4654</td><td>Sensor_205(ρ=1.00)</td></tr><tr><td><b>KPC-05</b></td><td><b>Sensor_129</b></td><td><span class="badge warn">正向偏高</span></td><td>3.50e-03</td><td>-0.1419 → <b>0.0000</b></td><td><b style='color:#b91c1c;'>8.05%</b> vs 1.84%（4.4×）</td><td>≤ 0.3311 / ≤ 0.6623</td><td>独立通道</td></tr></tbody>
+    </table>
+
+    <h3>多参数预警限（Guardband）全量 1,567 批历史回测对比（绿底为推荐工作点）</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>分位预警限</th><th>拦截策略</th><th>触发复核批次（占比）</th><th>捕获失效批次（捕获率）</th>
+          <th>放行端漏检不良率 / PPM</th><th>漏放行 PPM 降幅</th><th>风险富集倍率</th>
+        </tr>
+      </thead>
+      <tbody><tr><td>P95</td><td>单参数预警 (≥1 KPC 超限)</td><td>309 批（19.7%）</td><td><b>46/104（44.2%）</b></td><td>4.61%（46,105 PPM）</td><td><b style='color:#047857;'>-30.5%</b></td><td>2.24×</td></tr><tr><td>P95</td><td>双参数联锁 (≥2 KPC 同时超限)</td><td>96 批（6.1%）</td><td><b>16/104（15.4%）</b></td><td>5.98%（59,823 PPM）</td><td><b style='color:#047857;'>-9.9%</b></td><td>2.51×</td></tr><tr><td>P92</td><td>单参数预警 (≥1 KPC 超限)</td><td>428 批（27.3%）</td><td><b>58/104（55.8%）</b></td><td>4.04%（40,386 PPM）</td><td><b style='color:#047857;'>-39.1%</b></td><td>2.04×</td></tr><tr><td>P92</td><td>双参数联锁 (≥2 KPC 同时超限)</td><td>158 批（10.1%）</td><td><b>23/104（22.1%）</b></td><td>5.75%（57,488 PPM）</td><td><b style='color:#047857;'>-13.4%</b></td><td>2.19×</td></tr><tr class="hl-row"><td>P90</td><td>单参数预警 (≥1 KPC 超限)</td><td>534 批（34.1%）</td><td><b>68/104（65.4%）</b></td><td>3.48%（34,850 PPM）</td><td><b style='color:#047857;'>-47.5%</b></td><td>1.92×</td></tr><tr><td>P90</td><td>双参数联锁 (≥2 KPC 同时超限)</td><td>215 批（13.7%）</td><td><b>30/104（28.9%）</b></td><td>5.47%（54,734 PPM）</td><td><b style='color:#047857;'>-17.5%</b></td><td>2.10×</td></tr><tr><td>P88</td><td>单参数预警 (≥1 KPC 超限)</td><td>602 批（38.4%）</td><td><b>74/104（71.2%）</b></td><td>3.11%（31,088 PPM）</td><td><b style='color:#047857;'>-53.2%</b></td><td>1.85×</td></tr><tr><td>P88</td><td>双参数联锁 (≥2 KPC 同时超限)</td><td>267 批（17.0%）</td><td><b>41/104（39.4%）</b></td><td>4.85%（48,462 PPM）</td><td><b style='color:#047857;'>-27.0%</b></td><td>2.31×</td></tr><tr><td>P85</td><td>单参数预警 (≥1 KPC 超限)</td><td>728 批（46.5%）</td><td><b>83/104（79.8%）</b></td><td>2.50%（25,030 PPM）</td><td><b style='color:#047857;'>-62.3%</b></td><td>1.72×</td></tr><tr class="hl-row"><td>P85</td><td>双参数联锁 (≥2 KPC 同时超限)</td><td>336 批（21.4%）</td><td><b>53/104（51.0%）</b></td><td>4.14%（41,430 PPM）</td><td><b style='color:#047857;'>-37.6%</b></td><td>2.38×</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>三、标准 8D 质量改善报告（D1 – D8 完整规范）</h2>
+    <div class="d-grid">
+      <div class="d-box"><div class="dt">D1 · 成立跨职能改善小组</div>质量工程师 PQE/DQE（组长，主导统计诊断与 8D 推进）、工艺工程师 PE（负责 KPC 工艺窗口核查）、设备工程师 EE（排查探头漂移与缺失通道）、测试工程师 TE（复核终测判定标准）、生产主管（落实围堵隔离）。</div>
+      <div class="d-box"><div class="dt">D2 · 5W2H 问题描述</div>What：晶圆制程终测良率异常，累计失效 104/1567 批（整体不良率 6.64%，即 66,369 PPM）；When：2008-07 至 2008-10 期间波动剧烈，2008-07 爆发至 22.22%（14/63 批），2008-09 回落至 2.88% 后于 2008-10 再次反弹至 6.13%；Where：覆盖 590 维在线监控通道，经门控过滤 116 路恒定通道与 32 路高缺失通道后，异常集中于 17 路 FDR 显著通道（去重后为 5 路独立 KPC）。</div>
+      <div class="d-box"><div class="dt">D3 · 临时围堵措施（ICA）与定量效果</div>在根因彻底消除前，立即对 5 路独立 KPC 上线临时工艺预警限隔离策略：采用 P90 单通道预警围堵时，仅需复核 34.08% 高风险批次（534 批），即可提前拦截 68/104 批失效品（捕获率 65.38%），将漏放行不良率由 6.64%（66,369 PPM）压降至 3.48%（34,850 PPM，降幅 47.5%）。</div>
+      <div class="d-box"><div class="dt">D5 · 永久纠正措施（PCA）</div>1）上线 Gate 0 自动数据门控，实时监控并隔离传感器缺失/恒定异常；2）合并共线通道（保留 Sensor_477 代表 205），聚焦 5 路独立 KPC 启用「双参数 P85 联锁拦截（≥2 KPC 超限即锁定 MRB）」作为常态长期控制方案；3）对右偏传感器采用 ISO 22514-2 Clements / Box-Cox 非正态能力评估替代传统正态公式，配 I-MR + Nelson 8 准则预警。</div>
+    </div>
+
+    <h3>D4 · 根因分析：5M1E 鱼骨图排查清单</h3>
+    <table>
+      <thead><tr><th>分析维度</th><th>基于 UCI SECOM 实测数据识别的潜在要因与证据</th></tr></thead>
+      <tbody><tr><td style='width:120px;font-weight:700;color:#0d5c63;'>人（Man）</td><td>缺乏多参数联动判异标准，依赖人工事后拉表复盘月度不良，未能及时响应 7 月爆发与 10 月反弹。</td></tr><tr><td style='width:120px;font-weight:700;color:#0d5c63;'>机（Machine）</td><td>590 路传感器中 116 路恒定僵死、32 路缺失率超 20%，部分通道存在硬件漂移或采集掉线盲区。</td></tr><tr><td style='width:120px;font-weight:700;color:#0d5c63;'>料（Material）</td><td>不同时间段晶圆来料与批次状态波动叠加工艺偏移，导致多通道同步出现高尾风险聚集。</td></tr><tr><td style='width:120px;font-weight:700;color:#0d5c63;'>法（Method）</td><td>核心参数（如 Sensor_477）呈显著右偏非正态，沿用传统正态 Cpk 易误判能力；Sensor_477 与 205 完全共线（ρ=1.00）易造成监控冗余。</td></tr><tr><td style='width:120px;font-weight:700;color:#0d5c63;'>测（Measurement）</td><td>缺乏入库前 Gate 0 缺失/越界自动门控与定期 MSA 测量核查，异常毛刺与真实工艺漂移未分层隔离。</td></tr><tr><td style='width:120px;font-weight:700;color:#0d5c63;'>环（Environment）</td><td>跨月生产周期内设备状态与温湿/腔体环境缓慢漂移，引发 10 月良率二次反弹（2.88% → 6.13%）。</td></tr></tbody>
+    </table>
+
+    <h3>D4 · 5Why 连续追问（直指系统级管理根因）</h3>
+    <ul class="why"><li>Why 1：为什么 1,567 批晶圆终测不良率高达 6.64%（66,369 PPM），且在 7 月与 10 月反复爆发？ → 统计分层显示失效批并非随机发生，而与 17 路显著工艺传感器正向漂移高度相关（BH-FDR q &lt; 0.05）。</li><li>Why 2：为什么这批关键传感器漂移在制程中未被及时拦住？ → 产线缺乏基于非参数分位数的在线工艺预警限（Guardband）与多参数联锁停机规则，导致高尾区间（不良率高达 14.8%～17.8%）批次继续流转。</li><li>Why 3：为什么常规单变量监控难以兼顾拦截率与误报率？ → 工艺异常具有多通道联动特征（如 Sensor_103 与 Sensor_510 相关系数 ρ=0.63，Sensor_477 与 205 共线 ρ=1.00），单点波动易误报而双通道同步超限风险倍增。</li><li>Why 4：为什么长期未能沉淀出稳定的异常预警模型？ → 590 维原始数据中混杂 116 路恒定通道与 32 路高缺失通道，且右偏分布直接套用正态 3σ 界限导致误报频发、一线失去信任。</li><li>Why 5（系统根因）：质量控制体系中尚未建立「Gate 0 数据完整性门控 → 非正态 SPC/能力核算 → 独立 KPC 多参数联锁 → 控制计划反应机制」的标准化防错流程。</li></ul>
+
+    <div class="d-grid" style="margin-top:12px;">
+      <div class="d-box"><div class="dt">D6 · 永久措施统计验证</div>在 1,567 批真实历史数据上执行全量策略回测对比：常态「双参数 P85 联锁」仅需拦截 21.44% 批次（336 批），即可捕获 53/104 批失效品（捕获率 50.96%，命中风险倍率 2.38×），漏放行不良率由 6.64% 降至 4.14%（41,430 PPM，降幅 37.6%）；较单参数 P95 方案（拦截 19.72%、捕获 44.23%）在相近复核负荷下多捕获 7 批失效品且显著抑制单点误报。</div>
+      <div class="d-box"><div class="dt">D7 · 预防再发与体系文件固化</div>同步更新 6 项 AIAG-VDA PFMEA（全部通过严禁降低严重度 S 的防错校验，行动优先级 AP 均由 H 降至 L/M）、修订过程控制计划（CP-KPC-01~05 与 CP-DATA-01）及 4 项 SIP 检验与放行规范。</div>
+    </div>
+    <div class="d-box"><div class="dt">D8 · 经验教训与横向展开</div>沉淀「高维传感器数据门控 → 多重检验 FDR 降维 → Spearman 共线性去重 → 多参数联锁回测 → PFMEA/CP 固化」标准化分析模板，可横向复制至同类多传感器精密制造与半导体量测产线。</div>
+  </div>
+
+  <div class="card">
+    <h2>四、AIAG-VDA 标准 PFMEA 失效模式与影响分析表（已通过防错校验）</h2>
+    <p style="font-size:12.6px;color:#475569;margin:0 0 8px;">
+      以下 6 项 PFMEA 均直接调用 <code>qmkit.fmea_ppap.validate_fmea_revision()</code> 执行 AIAG-VDA 第 1 版 AP 行动优先级查表与合规铁律校验：<b>未改变产品设计前严禁下调严重度 S</b>，仅通过工艺预防与自动联锁降低发生度 O 与探测度 D。
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th><th>过程步骤 / 监控通道</th><th>潜在失效模式与后果</th><th>潜在失效起因</th>
+          <th style="width:105px;text-align:center;">改进前 S/O/D &amp; AP</th>
+          <th>永久预防与探测措施（D5 / D7 回写）</th>
+          <th style="width:110px;text-align:center;">改进后 S/O/D &amp; AP</th>
+        </tr>
+      </thead>
+      <tbody><tr><td><b>PF-SC01</b><br><span style='font-size:11px;color:#64748b;'>KPC-01</span></td><td>晶圆核心工艺监控 · Sensor_59 通道</td><td>参数正向漂移超 P85/P90 警戒限<br><span style='font-size:11.5px;color:#475569;'>后果：晶圆终测失效报废（高尾不良率 16.67%）</span></td><td>工艺腔体参数缓慢漂移且缺乏实时预警限</td><td style='text-align:center;'>S=8 O=7 D=7<br><span class='badge bad'>AP: H</span></td><td><b>预防：</b>定期保养校准 + I-MR/Nelson 8 准则预警（联锁限 ≤ 6.6620，围堵限 ≤ 14.0082）<br><b>探测：</b>MES/脚本双参数联锁自动拦截复核 + MRB 隔离评审</td><td style='text-align:center;'>S=8 O=3 D=3<br><span class='badge ok'>AP: L</span><br><span style='font-size:10.5px;color:#047857;'>S 锁定合规</span></td></tr><tr><td><b>PF-SC02</b><br><span style='font-size:11px;color:#64748b;'>KPC-02</span></td><td>晶圆工艺调控 · Sensor_103 通道</td><td>参数偏高漂移并与 Sensor_510 联动抬升<br><span style='font-size:11.5px;color:#475569;'>后果：良率波动与批次不良聚集（高尾不良率 14.81%）</span></td><td>耦合工艺模块设定偏移未纳入双变量监控</td><td style='text-align:center;'>S=8 O=6 D=7<br><span class='badge bad'>AP: H</span></td><td><b>预防：</b>定期保养校准 + I-MR/Nelson 8 准则预警（联锁限 ≤ -0.0068，围堵限 ≤ -0.0058）<br><b>探测：</b>MES/脚本双参数联锁自动拦截复核 + MRB 隔离评审</td><td style='text-align:center;'>S=8 O=3 D=3<br><span class='badge ok'>AP: L</span><br><span style='font-size:10.5px;color:#047857;'>S 锁定合规</span></td></tr><tr><td><b>PF-SC03</b><br><span style='font-size:11px;color:#64748b;'>KPC-03</span></td><td>晶圆关键工艺 · Sensor_510 通道</td><td>参数正向异常偏移（高低尾风险差 8.0 倍）<br><span style='font-size:11.5px;color:#475569;'>后果：高风险批次流向下道工序致终测失效</span></td><td>单值波动未配 I-MR 与 Nelson 判异报警</td><td style='text-align:center;'>S=8 O=6 D=7<br><span class='badge bad'>AP: H</span></td><td><b>预防：</b>定期保养校准 + I-MR/Nelson 8 准则预警（联锁限 ≤ 73.4247，围堵限 ≤ 86.1338）<br><b>探测：</b>MES/脚本双参数联锁自动拦截复核 + MRB 隔离评审</td><td style='text-align:center;'>S=8 O=2 D=3<br><span class='badge ok'>AP: L</span><br><span style='font-size:10.5px;color:#047857;'>S 锁定合规</span></td></tr><tr><td><b>PF-SC04</b><br><span style='font-size:11px;color:#64748b;'>KPC-04</span></td><td>晶圆监控通道 · Sensor_477（含共线 205）</td><td>右偏非正态工艺参数漂移（高低尾差 6.5 倍）<br><span style='font-size:11.5px;color:#475569;'>后果：传统正态 Cpk 误判掩盖尾部失效风险</span></td><td>未对右偏传感器启用 Clements/Box-Cox 能力评估</td><td style='text-align:center;'>S=7 O=6 D=7<br><span class='badge bad'>AP: H</span></td><td><b>预防：</b>定期保养校准 + I-MR/Nelson 8 准则预警（联锁限 ≤ 7.6836，围堵限 ≤ 8.4654）<br><b>探测：</b>MES/脚本双参数联锁自动拦截复核 + MRB 隔离评审</td><td style='text-align:center;'>S=7 O=3 D=3<br><span class='badge ok'>AP: L</span><br><span style='font-size:10.5px;color:#047857;'>S 锁定合规</span></td></tr><tr><td><b>PF-SC05</b><br><span style='font-size:11px;color:#64748b;'>KPC-05</span></td><td>晶圆辅助工艺 · Sensor_129 通道</td><td>参数由负向基线跃迁至零点偏上区间<br><span style='font-size:11.5px;color:#475569;'>后果：制程偏移叠加主通道波动推高失效概率</span></td><td>缺乏阶段基线比对与多参数联合拦截机制</td><td style='text-align:center;'>S=7 O=5 D=7<br><span class='badge bad'>AP: H</span></td><td><b>预防：</b>定期保养校准 + I-MR/Nelson 8 准则预警（联锁限 ≤ 0.3311，围堵限 ≤ 0.6623）<br><b>探测：</b>MES/脚本双参数联锁自动拦截复核 + MRB 隔离评审</td><td style='text-align:center;'>S=7 O=2 D=3<br><span class='badge ok'>AP: L</span><br><span style='font-size:10.5px;color:#047857;'>S 锁定合规</span></td></tr><tr><td><b>PF-SC06</b><br><span style='font-size:11px;color:#64748b;'>DATA-01</span></td><td>传感器采集与量测系统（全 590 通道）</td><td>通道恒定僵死（116 路）或高缺失掉线（32 路 &gt;20% NaN）<br><span style='font-size:11.5px;color:#475569;'>后果：监控盲区或错录数据干扰 SPC/能力判定</span></td><td>缺乏入库前 Gate 0 完整性自动门控与定期 MSA 核查</td><td style='text-align:center;'>S=7 O=6 D=7<br><span class='badge bad'>AP: H</span></td><td><b>预防：</b>上线 Gate 0 自动心跳监测与缺失率阈值报警（&gt;5% 触发维保）<br><b>探测：</b>每季度执行关键通道 MSA 与量测系统核查并留存记录</td><td style='text-align:center;'>S=7 O=2 D=2<br><span class='badge ok'>AP: L</span><br><span style='font-size:10.5px;color:#047857;'>S 锁定合规</span></td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>五、过程控制计划（Control Plan, CP）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>编号</th><th>过程阶段</th><th>特殊特性</th><th>规格 / 实测工艺预警限</th>
+          <th>评价 / 测量技术</th><th>样本容量与频率</th><th>控制方法</th><th>超限反应计划</th>
+        </tr>
+      </thead>
+      <tbody><tr><td><b>CP-KPC-01</b></td><td>晶圆关键制程监控（Sensor_59）</td><td><span class='badge info'>CC（关键特性）</span></td><td>联锁预警 ≤ 6.6620 ｜ 单通道围堵 ≤ 14.0082（Pass 中位=0.7223）</td><td>在线传感器自动采集（同步校核 独立通道）+ 非正态能力评估</td><td>100% 逐批自动采集；每周复核一次非正态 Ppk/Cpk</td><td>I-MR 控制图 + Nelson 8 准则 + 5-KPC 双参数联锁门控</td><td>单通道超 P90 预警提醒工艺巡检；≥2 通道同时超 P85 自动锁定批次、启动 MRB 评审与 5Why/8D 排查</td></tr><tr><td><b>CP-KPC-02</b></td><td>晶圆关键制程监控（Sensor_103）</td><td><span class='badge info'>CC（关键特性）</span></td><td>联锁预警 ≤ -0.0068 ｜ 单通道围堵 ≤ -0.0058（Pass 中位=-0.0102）</td><td>在线传感器自动采集（同步校核 独立通道）+ 非正态能力评估</td><td>100% 逐批自动采集；每周复核一次非正态 Ppk/Cpk</td><td>I-MR 控制图 + Nelson 8 准则 + 5-KPC 双参数联锁门控</td><td>单通道超 P90 预警提醒工艺巡检；≥2 通道同时超 P85 自动锁定批次、启动 MRB 评审与 5Why/8D 排查</td></tr><tr><td><b>CP-KPC-03</b></td><td>晶圆关键制程监控（Sensor_510）</td><td><span class='badge info'>CC（关键特性）</span></td><td>联锁预警 ≤ 73.4247 ｜ 单通道围堵 ≤ 86.1338（Pass 中位=46.3768）</td><td>在线传感器自动采集（同步校核 独立通道）+ 非正态能力评估</td><td>100% 逐批自动采集；每周复核一次非正态 Ppk/Cpk</td><td>I-MR 控制图 + Nelson 8 准则 + 5-KPC 双参数联锁门控</td><td>单通道超 P90 预警提醒工艺巡检；≥2 通道同时超 P85 自动锁定批次、启动 MRB 评审与 5Why/8D 排查</td></tr><tr><td><b>CP-KPC-04</b></td><td>晶圆关键制程监控（Sensor_477）</td><td><span class='badge info'>SC（重要特性）</span></td><td>联锁预警 ≤ 7.6836 ｜ 单通道围堵 ≤ 8.4654（Pass 中位=5.1912）</td><td>在线传感器自动采集（同步校核 Sensor_205(ρ=1.00)）+ 非正态能力评估</td><td>100% 逐批自动采集；每周复核一次非正态 Ppk/Cpk</td><td>I-MR 控制图 + Nelson 8 准则 + 5-KPC 双参数联锁门控</td><td>单通道超 P90 预警提醒工艺巡检；≥2 通道同时超 P85 自动锁定批次、启动 MRB 评审与 5Why/8D 排查</td></tr><tr><td><b>CP-KPC-05</b></td><td>晶圆关键制程监控（Sensor_129）</td><td><span class='badge info'>SC（重要特性）</span></td><td>联锁预警 ≤ 0.3311 ｜ 单通道围堵 ≤ 0.6623（Pass 中位=-0.1419）</td><td>在线传感器自动采集（同步校核 独立通道）+ 非正态能力评估</td><td>100% 逐批自动采集；每周复核一次非正态 Ppk/Cpk</td><td>I-MR 控制图 + Nelson 8 准则 + 5-KPC 双参数联锁门控</td><td>单通道超 P90 预警提醒工艺巡检；≥2 通道同时超 P85 自动锁定批次、启动 MRB 评审与 5Why/8D 排查</td></tr><tr><td><b>CP-DATA-01</b></td><td>全量传感器数据采集门控（Gate 0）</td><td><span class='badge info'>SC（数据完整性）</span></td><td>单批关键通道缺失=0；通道滑动缺失率 ≤ 5%；严禁恒定僵死值</td><td>Python Gate 0 自动巡检脚本 + 季度量测系统 MSA 核查</td><td>每批入库实时校验；月度输出传感器健康审计单</td><td>缺失值/物理边界自动隔离留痕日志</td><td>触发异常隔离并保留原始审计记录，严禁静默删除；通知设备工程排查探头与通信链路</td></tr></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>六、SIP 检验规范与异常处置标准（样表）</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>规范编号</th><th>质量门控阶段</th><th>检验 / 核验项目</th><th>接收准则</th>
+          <th>抽样方案 / 频次</th><th>不合格品隔离与处置流程</th>
+        </tr>
+      </thead>
+      <tbody><tr><td><b>SIP-01</b></td><td><b>Gate 0 · 采集数据准入</b></td><td>590 维传感器完整性与有效信号检查</td><td>5 项核心 KPC 均无缺失/越界；剔除 116 路恒定无效通道，监控 32 路高缺失通道状态</td><td>100% 批次自动脚本核验</td><td>异常记录进入隔离日志留存备查，通知设备维护核查传感器信号后再放行数据</td></tr><tr><td><b>SIP-02</b></td><td><b>IPQC · 制程双参数联锁</b></td><td>KPC-01 ~ KPC-05 实时预警限核验（P85 双联锁 / P90 单预警）</td><td>同时超 P85 预警限通道数 &lt; 2 且无连续 Nelson 判异</td><td>100% 晶圆测试批次自动判定</td><td>触发 ≥2 通道联锁立即标识隔离，交由 MRB 评审复测，严禁直接混入正常批放行</td></tr><tr><td><b>SIP-03</b></td><td><b>PQE · 周期过程能力复核</b></td><td>非正态工艺参数能力评估与趋势监控</td><td>Shapiro-Wilk 非正态通道启用 Clements/Box-Cox 能力核算，Cpk/Ppk 监控无连续下降趋势</td><td>每周 / 每 50 批复核一次</td><td>能力跌破阈值或月度不良率超基线（&gt;6.64%）立即立项专项 8D 改善并更新 PFMEA</td></tr><tr><td><b>SIP-04</b></td><td><b>OQC · 终测出货抽检与放行</b></td><td>终测 Pass/Fail 良率统计与加严转移核查</td><td>按 GB/T 2828.1 一般 II 级正常检验执行；连续 5 批内出现 2 批拒收自动切换加严检验</td><td>按批量查 GB/T 2828.1 表 1 &amp; 表 2-A/B 执行</td><td>拒收批启动 100% 返筛隔离，追溯对应时间窗内 TOP 5 KPC 历史趋势并归档 8D 记录</td></tr></tbody>
+    </table>
+  </div>
+</div>
+</body>
+</html>

@@ -24,7 +24,7 @@ INDEX_HTML = """<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<title>qmkit v2.1 · 质量工程交互式分析工作台</title>
+<title>qmkit v2.2 · 质量工程交互式分析工作台</title>
 <style>
   body { font-family:"Microsoft YaHei","Noto Sans SC",sans-serif; background:#f4f6f5; color:#1e293b; margin:0; }
   .top { background:#0d5c63; color:#fff; padding:14px 28px; display:flex; justify-content:space-between; align-items:center; }
@@ -50,13 +50,18 @@ INDEX_HTML = """<!DOCTYPE html>
 </head>
 <body>
 <div class="top">
-  <h1>qmkit v2.1 · 质量工程交互式分析工作台（Gate 0 ~ Gate 4 + QMS/AQL）</h1>
+  <h1>qmkit v2.2 · 质量工程交互式分析工作台（Gate 0 ~ Gate 4 + QMS/AQL + 8D/PFMEA）</h1>
   <span style="font-size:12.5px;opacity:.9;">AIAG MSA 4th + SPC 2nd + AIAG-VDA FMEA + GB/T 2828.1 + SQLite QMS</span>
 </div>
 <div class="wrap">
   <div class="card">
-    <h2>一、内置四大质量分析示范报告（一键查看）</h2>
+    <h2>一、内置五大质量分析与 IATF 16949 实战报告（一键查看）</h2>
     <div class="grid4">
+      <div class="kpi" style="grid-column:1 / -1;background:#eef7f7;border-color:#0d5c63;">
+        <div class="k">旗舰质量工程作品集 · UCI SECOM 590 维半导体真实数据集</div>
+        <div style="font-weight:700;margin:6px 0;">半导体晶圆制程良率异常分析与 8D / AIAG-VDA PFMEA / 控制计划（CP）/ SIP 完整实战报告</div>
+        <a class="btn" href="/outputs/secom_8d_case/SECOM_8D_PFMEA_CP_CaseReport.html" target="_blank">打开 8D / PFMEA / CP 实战报告 →</a>
+      </div>
       <div class="kpi">
         <div class="k">主案例 · 汽车精密制造</div>
         <div style="font-weight:700;margin:6px 0;">高压连接器外壳（Xbar-R + ANOVA + PFMEA + PPAP）</div>

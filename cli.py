@@ -17,7 +17,7 @@ import os
 import json
 import pandas as pd
 
-from qmkit import data_gate, msa, spc, qc7, fmea_ppap, aql, qms_db, report
+from qmkit import data_gate, msa, spc, qc7, fmea_ppap, aql, qms_db, secom_case, report
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(ROOT, "data")
@@ -239,6 +239,30 @@ def run_demo_qms(live_results=None):
         db.close()
 
 
+def run_demo_secom_8d():
+    """IATF 16949 实战案例：UCI SECOM 590 维传感器良率异常诊断 + 8D / PFMEA / 控制计划 / SIP 交付包。"""
+    out = os.path.join(OUT_DIR, "secom_8d_case")
+    os.makedirs(out, exist_ok=True)
+
+    res = secom_case.analyze_secom_case(DATA_DIR)
+    chart_path = os.path.join(out, "01_secom_8d_dashboard.png")
+    secom_case.plot_secom_diagnostic_dashboard(res, chart_path)
+    html_path = secom_case.generate_secom_8d_html_report(
+        res,
+        chart_rel_path="01_secom_8d_dashboard.png",
+        out_path=os.path.join(out, "SECOM_8D_PFMEA_CP_CaseReport.html"),
+    )
+    a = res["audit"]
+    hl = res["deliverables"]["highlights"]
+    print(
+        f"[SECOM 8D CASE DONE] 数据源={res['load_mode']}, 590->{a['valid_tested_sensors']}有效->{a['fdr_significant_sensors_lt005']}显著(FDR<0.05)->5独立KPC, "
+        f"双联锁P85拦截={hl['dual_p85']['flagged_pct']}%捕获={hl['dual_p85']['capture_rate_pct']}%(漏放行PPM-{hl['dual_p85']['ppm_reduction_pct']}%), "
+        f"PFMEA={len(res['deliverables']['pfmea'])}项全过防错校验"
+    )
+    print(f"                     报告路径: {html_path}")
+    return res
+
+
 def run_custom_csv(args):
     """通用模式：接收任意外部 CSV / Excel 文件一键运行 Gate 0 + SPC 并导出 HTML 报告。"""
     out = args.out or os.path.join(OUT_DIR, "custom_run")
@@ -265,8 +289,8 @@ def run_custom_csv(args):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="qmkit v2.1 质量工程闭环与 QMS/AQL 命令行工具")
-    parser.add_argument("--demo", choices=["all", "auto", "food", "secom", "qms"], help="运行内置演示案例")
+    parser = argparse.ArgumentParser(description="qmkit v2.2 质量工程闭环、QMS/AQL 与 8D/PFMEA 实战命令行工具")
+    parser.add_argument("--demo", choices=["all", "auto", "food", "secom", "qms", "secom_8d"], help="运行内置演示案例")
     parser.add_argument("--csv", help="通用模式：外部 CSV 或 Excel (.xlsx) 文件路径")
     parser.add_argument("--val", help="通用模式：CTQ 数值列名")
     parser.add_argument("--subgroup", default=None, help="通用模式：可选子组列名（不填则自动 I-MR）")
@@ -292,6 +316,8 @@ def main():
             run_demo_secom()
         if args.demo in ("all", "qms"):
             run_demo_qms(live_results=live_results if live_results else None)
+        if args.demo in ("all", "secom_8d"):
+            run_demo_secom_8d()
     elif args.aql_lot is not None:
         if args.defectives is not None:
             res = aql.evaluate_lot(args.aql_lot, args.defectives, aql=args.aql, level=args.level, severity=args.severity)
